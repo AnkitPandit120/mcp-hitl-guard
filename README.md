@@ -140,6 +140,22 @@ cap stops ingestion. `input_truncated` reports unread input after that cap;
 These limits bound parsing and retained/displayed records, not the size of the
 already-supplied string. The host still needs upload/request byte limits.
 
+XLSX attachments get the same treatment via the optional `xlsx` extra
+(`pip install 'mcp-hitl-guard[xlsx]'`):
+
+```python
+from mcp_hitl_guard.contrib import SafeXlsxView
+
+view = SafeXlsxView(
+    raw_xlsx_bytes,
+    sheet_name="Orders",  # defaults to the first sheet
+    allowed_columns=("sku", "description", "unit_price"),
+)
+result = view.search("6204-2RS bearing", limit=5)
+# Opened read-only with data_only=True; macros, embedded objects, and external
+# links are refused, and sheet/row/column/cell sizes are strictly capped.
+```
+
 ---
 
 ## Security Properties
