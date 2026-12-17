@@ -1,0 +1,121 @@
+"""Tests for the ``mcp-hitl-guard inspect`` CLI command."""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from mcp_hitl_guard import SignedConfirmationManager
+from mcp_hitl_guard.cli import main
+
+SECRET = "cli-test-secret-at-least-16-bytes"
+SECRET_ENV = "MCP_HITL_GUARD_TEST_SECRET"
+
+
+def _issue_token(*, clock_offset: float = 0.0) -> str:
+    manager = SignedConfirmationManager(
+        SECRET,
+        ttl_seconds=300.0,
+        clock=lambda: time.time() + clock_offset,
+    )
+    challenge = manager.issue(
+        tool_name="approve_po",
+        arguments={"order_id": "PO-104"},
+        workspace_id="ws_1",
+        actor_id="user_9",
+    )
+    return challenge.token
+
+
+def test_inspect_valid_token(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(SECRET_ENV, SECRET)
+    token = _issue_token()
+
+    exit_code = main(["inspect", token, "--secret-env", SECRET_ENV])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "tool: approve_po" in captured.out
+    assert "workspace: ws_1" in captured.out
+    assert "actor: user_9" in captured.out
+    assert "expires_at:" in captured.out
+    assert "signature: valid" in captured.out
+    assert "status: valid" in captured.out
+    assert SECRET not in captured.out
+    assert SECRET not in captured.err
+
+
+def test_inspect_expired_token(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(SECRET_ENV, SECRET)
+    token = _issue_token(clock_offset=-3600.0)
+
+    exit_code = main(["inspect", token, "--secret-env", SECRET_ENV])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "signature: valid" in captured.out
+    assert "status: expired" in captured.out
+    assert SECRET not in captured.out
+
+
+def test_inspect_invalid_signature(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(SECRET_ENV, "a-different-secret-value-16-plus")
+    token = _issue_token()
+
+    exit_code = main(["inspect", token, "--secret-env", SECRET_ENV])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "tool: approve_po" in captured.out
+    assert "signature: invalid" in captured.out
+    assert "status: invalid signature" in captured.out
+    assert SECRET not in captured.out
+
+
+def test_inspect_tampered_signature(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(SECRET_ENV, SECRET)
+    prefix, payload, signature = _issue_token().split(".")
+    flipped = ("A" if signature[0] != "A" else "B") + signature[1:]
+    tampered = ".".join([prefix, payload, flipped])
+
+    exit_code = main(["inspect", tampered, "--secret-env", SECRET_ENV])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "signature: invalid" in captured.out
+
+
+def test_inspect_malformed_token(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(SECRET_ENV, SECRET)
+
+    exit_code = main(["inspect", "not-a-token", "--secret-env", SECRET_ENV])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "error:" in captured.err
+    assert SECRET not in captured.err
+
+
+def test_inspect_missing_secret_env(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv(SECRET_ENV, raising=False)
+    token = _issue_token()
+
+    exit_code = main(["inspect", token, "--secret-env", SECRET_ENV])
+
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert SECRET_ENV in captured.err
+    assert SECRET not in captured.err

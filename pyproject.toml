@@ -36,6 +36,9 @@ classifiers = [
 ]
 dependencies = []
 
+[project.scripts]
+mcp-hitl-guard = "mcp_hitl_guard.cli:main"
+
 [project.optional-dependencies]
 redis = [
   "redis>=5.0.0",
