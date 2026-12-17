@@ -7,6 +7,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import sys
 import time
@@ -29,6 +30,8 @@ def _decode_payload(payload_b64: str) -> dict[str, object] | None:
 
 def _signature_valid(payload_b64: str, provided_sig: str, secret: str) -> bool:
     """Check the HMAC-SHA256 signature over the payload segment in constant time."""
+    if not payload_b64.isascii() or not provided_sig.isascii():
+        return False
     digest = hmac.new(secret.encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256)
     expected = base64.urlsafe_b64encode(digest.digest()).rstrip(b"=").decode("ascii")
     return hmac.compare_digest(expected, provided_sig)
@@ -61,13 +64,18 @@ def _inspect(token: str, secret_env: str) -> int:
         or not isinstance(actor, str)
         or not isinstance(expires_at, (int, float))
         or isinstance(expires_at, bool)
+        or not math.isfinite(float(expires_at))
     ):
         print("error: token payload is missing required claims", file=sys.stderr)
         return 1
 
     valid_signature = _signature_valid(payload_b64, provided_sig, secret)
     expired = time.time() >= float(expires_at)
-    expiry_iso = datetime.fromtimestamp(float(expires_at), tz=timezone.utc).isoformat()
+    try:
+        expiry_iso = datetime.fromtimestamp(float(expires_at), tz=timezone.utc).isoformat()
+    except (OverflowError, OSError, ValueError):
+        print("error: token payload exp timestamp is out of range", file=sys.stderr)
+        return 1
 
     print(f"tool: {tool}")
     print(f"workspace: {workspace}")

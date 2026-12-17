@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import time
 
 import pytest
@@ -119,3 +121,37 @@ def test_inspect_missing_secret_env(
     assert exit_code == 2
     assert SECRET_ENV in captured.err
     assert SECRET not in captured.err
+
+
+def test_inspect_non_ascii_signature_returns_exit_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(SECRET_ENV, SECRET)
+    prefix, payload, _ = _issue_token().split(".")
+
+    exit_code = main(["inspect", f"{prefix}.{payload}.é", "--secret-env", SECRET_ENV])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "signature: invalid" in captured.out
+    assert "status: invalid signature" in captured.out
+    assert SECRET not in captured.out
+
+
+def test_inspect_non_finite_or_overflow_exp_returns_exit_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(SECRET_ENV, SECRET)
+    _, _, sig = _issue_token().split(".")
+
+    nan_payload = base64.urlsafe_b64encode(b'{"tool":"t","ws":"w","sub":"a","exp":NaN}')
+    nan_b64 = nan_payload.rstrip(b"=").decode("ascii")
+    assert main(["inspect", f"hitl1.{nan_b64}.{sig}", "--secret-env", SECRET_ENV]) == 1
+    assert "error:" in capsys.readouterr().err
+
+    overflow_payload = base64.urlsafe_b64encode(
+        json.dumps({"tool": "t", "ws": "w", "sub": "a", "exp": 1e300}).encode("utf-8")
+    )
+    overflow_b64 = overflow_payload.rstrip(b"=").decode("ascii")
+    assert main(["inspect", f"hitl1.{overflow_b64}.{sig}", "--secret-env", SECRET_ENV]) == 1
+    assert "error:" in capsys.readouterr().err

@@ -299,3 +299,24 @@ def test_safe_tabular_view_neutralizes_formulas_and_projects_columns() -> None:
     assert "internal_secret" not in row
     assert row["formula_attack"].startswith("'=CMD")
     assert sanitize_cell("+1-2\x00bad") == "'+1-2bad"
+
+
+def test_verify_and_redeem_rejects_non_ascii_token_segments() -> None:
+    mgr = SignedConfirmationManager(SECRET)
+    ch = mgr.issue(
+        tool_name="delete_sku",
+        arguments={"sku": "SKU-900"},
+        workspace_id="ws_core",
+        actor_id="admin_1",
+    )
+    prefix, payload, sig = ch.token.split(".")
+
+    for bad_token in (f"{prefix}.{payload}.é", f"{prefix}.é.{sig}"):
+        with pytest.raises(InvalidSignatureError):
+            mgr.verify_and_redeem(
+                bad_token,
+                tool_name="delete_sku",
+                arguments={"sku": "SKU-900"},
+                workspace_id="ws_core",
+                actor_id="admin_1",
+            )

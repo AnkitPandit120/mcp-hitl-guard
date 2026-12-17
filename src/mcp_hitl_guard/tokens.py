@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import secrets
 import threading
 import time
@@ -235,6 +236,8 @@ class SignedConfirmationManager:
             raise InvalidSignatureError("Token must follow 'hitl1.<payload>.<signature>' format.")
 
         _, payload_b64, provided_sig = parts
+        if not payload_b64.isascii() or not provided_sig.isascii():
+            raise InvalidSignatureError("Confirmation token segments must be ASCII.")
         matched_sig = any(
             hmac.compare_digest(self._sign(payload_b64, key), provided_sig)
             for key in self._verification_secrets
@@ -256,8 +259,10 @@ class SignedConfirmationManager:
         if (
             not isinstance(exp, (int, float))
             or isinstance(exp, bool)
+            or not math.isfinite(float(exp))
             or not isinstance(iat, (int, float))
             or isinstance(iat, bool)
+            or not math.isfinite(float(iat))
             or not isinstance(nonce, str)
             or not nonce
         ):
