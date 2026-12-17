@@ -113,6 +113,12 @@ row limits and cell limits are identical for every delimiter.
 See the [threat model](docs/threat-model.md) for each primitive's trust boundaries,
 assumptions and explicit non-goals, including what token signing does not establish.
 
+`RedisReplayStore(client, hash_tag="shared")` uses keys such as
+`{shared}:mcp_hitl_guard:replay:nonce` for Redis Cluster / Valkey hash-tag affinity.
+The option controls key names, not cluster-client configuration. Omitting it keeps
+the existing key format. Use the same tag across cooperating workers; changing it
+changes the replay namespace, so drain or invalidate outstanding tokens first.
+
 | Threat | Mitigation in `mcp-hitl-guard` |
 | :--- | :--- |
 | **Argument tampering after approval** | Canonical JSON SHA-256 digest (`sha`) inside signed token payload (`PayloadMismatchError`) |
