@@ -48,14 +48,16 @@ class SafeTabularView:
         max_rows_scanned: int = 25_000,
         max_cell_chars: int = 200,
     ) -> None:
-        if len(delimiter) != 1 or delimiter in {'"', "'", "\r", "\n"}:
+        if len(delimiter) != 1 or delimiter in {'"', "'", "\r", "\n", "\x00"}:
             raise ValueError("delimiter must be a single non-quote, non-newline character")
         if max_rows_scanned < 1:
             raise ValueError("max_rows_scanned must be >= 1")
         if max_cell_chars < 8:
             raise ValueError("max_cell_chars must be >= 8")
 
-        reader = csv.DictReader(io.StringIO(csv_text), delimiter=delimiter)
+        # Python 3.10's stdlib csv reader raises `_csv.Error: line contains NUL`
+        # before sanitize_cell can strip control bytes; remove NULs up front.
+        reader = csv.DictReader(io.StringIO(csv_text.replace("\x00", "")), delimiter=delimiter)
         raw_headers = [h.strip() for h in (reader.fieldnames or []) if h and h.strip()]
         if not raw_headers:
             raise ValueError("Tabular input does not contain a valid header row.")
