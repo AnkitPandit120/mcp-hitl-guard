@@ -119,6 +119,10 @@ The option controls key names, not cluster-client configuration. Omitting it kee
 the existing key format. Use the same tag across cooperating workers; changing it
 changes the replay namespace, so drain or invalidate outstanding tokens first.
 
+The optional [Casbin adapter](docs/casbin.md) maps actor, workspace and permission
+to a domain-aware enforcer and denies access on decision errors. Install the
+`casbin` extra to load model/policy files, or supply an existing enforcer.
+
 | Threat | Mitigation in `mcp-hitl-guard` |
 | :--- | :--- |
 | **Argument tampering after approval** | Canonical JSON SHA-256 digest (`sha`) inside signed token payload (`PayloadMismatchError`) |
