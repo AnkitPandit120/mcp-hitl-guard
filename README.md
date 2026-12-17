@@ -106,6 +106,40 @@ Other single-character separators can be selected with `SafeTabularView(text, de
 or `delimiter="|"`. Quotes and line breaks cannot be delimiters. Projection, sanitization,
 row limits and cell limits are identical for every delimiter.
 
+### 3. Search JSON Lines Attachments (`SafeJsonlView`)
+
+```python
+from mcp_hitl_guard import SafeJsonlView
+
+view = SafeJsonlView(
+    raw_jsonl_bytes.decode("utf-8"),
+    allowed_fields=("sku", "description"),
+    max_lines=25_000,
+    max_line_chars=16_384,
+    max_depth=8,
+    max_cell_chars=200,
+)
+result = view.search("bearing", limit=5)
+payload = view.format_json("bearing", limit=5)
+```
+
+Each line must contain a JSON object. Only explicitly listed, top-level fields are
+retained; missing fields become empty cells. Strings use `sanitize_cell`; other
+JSON values become sanitized JSON text. The same search/result-formatting methods
+as `SafeTabularView` are available, but the constructor uses `allowed_fields` and
+JSONL-specific ingestion limits.
+
+Oversized, malformed, non-object, non-finite-constant and over-depth lines are
+skipped without echoing their contents. `skipped_lines` counts rejections and
+`lines_read` counts physical lines, including blank/rejected ones. Depth includes
+the root object; quoted brackets do not increase it. Line length excludes CRLF.
+Oversized lines are discarded in bounded chunks before parsing, and the line-count
+cap stops ingestion. `input_truncated` reports unread input after that cap;
+`search().truncated` separately reports extra matching rows beyond the result limit.
+
+These limits bound parsing and retained/displayed records, not the size of the
+already-supplied string. The host still needs upload/request byte limits.
+
 ---
 
 ## Security Properties
