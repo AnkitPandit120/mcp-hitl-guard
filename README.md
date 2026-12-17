@@ -161,6 +161,10 @@ See the [runnable purchase-order MCP example](examples/README.md) for a local
 two-step confirmation flow, workspace pinning and projected catalog search using
 the official Python MCP SDK.
 
+The optional [PostgreSQL replay store](docs/postgres.md) uses a shared nonce primary
+key and transactional `INSERT ... ON CONFLICT` to coordinate redemption across
+workers. See its connection-ownership and schema-setup requirements before use.
+
 | Threat | Mitigation in `mcp-hitl-guard` |
 | :--- | :--- |
 | **Argument tampering after approval** | Canonical JSON SHA-256 digest (`sha`) inside signed token payload (`PayloadMismatchError`) |
