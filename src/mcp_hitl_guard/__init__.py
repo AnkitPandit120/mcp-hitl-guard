@@ -4,6 +4,8 @@ from mcp_hitl_guard.decorators import guard_mcp_write
 from mcp_hitl_guard.jsonl import SafeJsonlView
 from mcp_hitl_guard.scope import (
     AccessPolicy,
+    AllOfPolicy,
+    AnyOfPolicy,
     ScopeContext,
     ScopeSecurityError,
     StaticRolePolicy,
@@ -30,6 +32,8 @@ __version__ = "0.3.0"
 
 __all__ = [
     "AccessPolicy",
+    "AllOfPolicy",
+    "AnyOfPolicy",
     "ConfirmationChallenge",
     "ConfirmationError",
     "ExpiredTokenError",
