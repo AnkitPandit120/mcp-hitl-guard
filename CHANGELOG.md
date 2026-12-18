@@ -6,8 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-18
+
 ### Added
-- `AllOfPolicy` and `AnyOfPolicy` — fail-closed, short-circuiting `AccessPolicy` composition (#51).
+- `AllOfPolicy` and `AnyOfPolicy` — fail-closed, short-circuiting `AccessPolicy` composition (#51, #54, @Pybsama).
 
 ## [0.3.0] - 2026-12-18
 
