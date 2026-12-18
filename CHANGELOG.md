@@ -4,10 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-18
 
 ### Added
-- `SafeXlsxView` — read-only (`read_only=True, data_only=True`) bounded XLSX sheet and row search that refuses macros, embedded objects, and external links and sanitizes every cell (#27). Install with `pip install mcp-hitl-guard[xlsx]`.
+- `SafeTabularView` delimiter validation and `from_tsv()` helper (#34, @amirplop).
+- Deterministic Hypothesis property-based regression suite for canonical digests and token tamper resistance (#35, @amirplop).
+- Stdlib-only token and 100k-row tabular microbenchmarks under `benchmarks/` (#36, @amirplop).
+- `docs/threat-model.md` documenting trust boundaries and non-goals (#37, @amirplop).
+- Optional Redis Cluster / Valkey `hash_tag` key prefix support on `RedisReplayStore` (#38, @amirplop).
+- `CasbinPolicy` — optional, fail-closed domain-aware `AccessPolicy` adapter (`mcp-hitl-guard[casbin]`) (#39, @amirplop).
+- `SafeJsonlView` — bounded, depth-checked, schema-projected JSON Lines search (#40, @amirplop).
+- End-to-end runnable official MCP SDK purchase-order example under `examples/` (#41, @amirplop).
+- `PostgresReplayStore` — transactional `INSERT ... ON CONFLICT` replay store (`mcp-hitl-guard[postgres]`) (#42, @amirplop).
+- `SafeXlsxView` — read-only (`read_only=True, data_only=True`) bounded XLSX sheet and row search that refuses macros, embedded objects, and external links (`mcp-hitl-guard[xlsx]`) (#43, @FuzzyLogic112).
+- `ScopeContextMiddleware` and `current_scope_context()` pure-ASGI middleware (`contrib/asgi.py`) (#44, @Sumitsingh-dev1).
+- `mcp-hitl-guard inspect` CLI entry point for non-redeeming token inspection (#45, @Wareeday).
+
+### Fixed
+- Strip `\x00` bytes and reject NUL delimiters prior to `csv.DictReader` for Python 3.10 compatibility in `SafeTabularView`.
+- Reject non-ASCII token segments and non-finite / out-of-range expiry timestamps cleanly in `SignedConfirmationManager.verify_and_redeem` and `mcp-hitl-guard inspect`.
 
 ## [0.2.0] - 2026-12-10
 
