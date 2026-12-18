@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Set
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -58,6 +58,49 @@ class StaticRolePolicy:
             if "*" in granted or permission in granted:
                 return True
         return False
+
+
+def _capture_policies(policies: Iterable[AccessPolicy]) -> tuple[AccessPolicy, ...]:
+    captured = tuple(policies)
+    if not captured:
+        raise ValueError("At least one sub-policy is required.")
+    return captured
+
+
+def _child_allows(policy: AccessPolicy, context: ScopeContext, permission: str) -> bool:
+    """Fail closed: a child grants only by returning exactly True without raising."""
+    try:
+        return policy.is_allowed(context, permission) is True
+    except Exception:
+        return False
+
+
+class AllOfPolicy:
+    """Allow only if every sub-policy allows; stops at the first denial.
+
+    Sub-policies are captured at construction. A sub-policy that raises or returns
+    anything other than ``True`` denies.
+    """
+
+    def __init__(self, policies: Iterable[AccessPolicy]) -> None:
+        self._policies = _capture_policies(policies)
+
+    def is_allowed(self, context: ScopeContext, permission: str) -> bool:
+        return all(_child_allows(policy, context, permission) for policy in self._policies)
+
+
+class AnyOfPolicy:
+    """Allow if any sub-policy allows; stops at the first grant.
+
+    Sub-policies are captured at construction. A sub-policy that raises or returns
+    anything other than ``True`` denies and evaluation continues with the next one.
+    """
+
+    def __init__(self, policies: Iterable[AccessPolicy]) -> None:
+        self._policies = _capture_policies(policies)
+
+    def is_allowed(self, context: ScopeContext, permission: str) -> bool:
+        return any(_child_allows(policy, context, permission) for policy in self._policies)
 
 
 def enforce_active_workspace(

@@ -173,6 +173,12 @@ The optional [Casbin adapter](docs/casbin.md) maps actor, workspace and permissi
 to a domain-aware enforcer and denies access on decision errors. Install the
 `casbin` extra to load model/policy files, or supply an existing enforcer.
 
+`AllOfPolicy([...])` and `AnyOfPolicy([...])` compose `AccessPolicy` adapters, e.g.
+`AllOfPolicy([StaticRolePolicy(roles), casbin_policy])`. Both require at least one
+policy and keep the original list of policies. `AllOfPolicy` stops on the first
+denial. `AnyOfPolicy` stops on the first grant. A policy that raises an exception
+or returns anything other than `True` counts as a denial for that policy.
+
 See the [runnable purchase-order MCP example](examples/README.md) for a local
 two-step confirmation flow, workspace pinning and projected catalog search using
 the official Python MCP SDK.
