@@ -114,3 +114,29 @@ def test_invalid_projection(fields: list[str]) -> None:
 def test_invalid_limits(limits: dict[str, int]) -> None:
     with pytest.raises(ValueError):
         SafeJsonlView("", allowed_fields=["name"], **limits)
+
+
+def test_markdown_preview_limits_accepted_records_and_preserves_search() -> None:
+    view = SafeJsonlView(
+        'invalid\n{"name":"first","hidden":"private"}\n{"name":"second"}',
+        allowed_fields=["name", "missing"],
+    )
+    header = ["| name | missing |", "| --- | --- |"]
+    assert view.format_markdown(limit=1).splitlines() == [*header, "| first |  |"]
+    assert view.format_markdown("second").splitlines() == [*header, "| second |  |"]
+    with pytest.raises(ValueError, match="limit"):
+        view.format_markdown(limit=101)
+
+
+def test_markdown_preview_escapes_headers_and_bounded_cells() -> None:
+    field = "a|b\nc"
+    view = SafeJsonlView(
+        json.dumps({field: "a\\|b\r\nc", "note": "abcdef|more"}),
+        allowed_fields=[field, "note"],
+        max_cell_chars=8,
+    )
+    assert view.format_markdown().splitlines() == [
+        r"| a\|b c | note |",
+        "| --- | --- |",
+        r"| a\\\|b c | abcdef\|… |",
+    ]

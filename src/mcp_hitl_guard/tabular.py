@@ -138,8 +138,8 @@ class SafeTabularView:
         """Serialize the bounded search result, including its columns and truncation flag."""
         return json.dumps(asdict(self.search(query, limit=limit)), ensure_ascii=False)
 
-    def format_markdown(self, query: str, *, limit: int = 10) -> str:
-        """Render the selected columns and matching rows as a Markdown table."""
+    def format_markdown(self, query: str = "", *, limit: int = 10) -> str:
+        """Render the first `limit` sanitized rows, optionally filtered by `query`, as Markdown."""
         result = self.search(query, limit=limit)
 
         def table_row(cells: Sequence[str]) -> str:
