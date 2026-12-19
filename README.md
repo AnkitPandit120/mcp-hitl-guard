@@ -121,6 +121,7 @@ view = SafeJsonlView(
 )
 result = view.search("bearing", limit=5)
 payload = view.format_json("bearing", limit=5)
+preview = view.format_markdown(limit=5)  # First five accepted records, no query needed.
 ```
 
 Each line must contain a JSON object. Only explicitly listed, top-level fields are
