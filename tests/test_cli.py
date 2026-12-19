@@ -85,13 +85,15 @@ def test_inspect_expired_token(
     assert exit_code == 1
     assert "signature: valid" in captured.out
     assert "status: expired" in captured.out
+    assert captured.err == ""
     assert SECRET not in captured.out
 
 
 def test_inspect_invalid_signature(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv(SECRET_ENV, "a-different-secret-value-16-plus")
+    wrong_secret = "a-different-secret-value-16-plus"
+    monkeypatch.setenv(SECRET_ENV, wrong_secret)
     token = _issue_token()
 
     exit_code = main(["inspect", token, "--secret-env", SECRET_ENV])
@@ -101,7 +103,9 @@ def test_inspect_invalid_signature(
     assert "tool: approve_po" in captured.out
     assert "signature: invalid" in captured.out
     assert "status: invalid signature" in captured.out
+    assert captured.err == ""
     assert SECRET not in captured.out
+    assert wrong_secret not in captured.out
 
 
 def test_inspect_tampered_signature(
@@ -128,21 +132,50 @@ def test_inspect_malformed_token(
 
     captured = capsys.readouterr()
     assert exit_code == 1
-    assert "error:" in captured.err
+    assert "error: token must follow" in captured.err
+    assert captured.out == ""
     assert SECRET not in captured.err
 
 
-def test_inspect_missing_secret_env(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "a",  # invalid base64url length
+        base64.urlsafe_b64encode(b"not JSON").decode("ascii").rstrip("="),
+        base64.urlsafe_b64encode(b"[]").decode("ascii").rstrip("="),
+    ],
+    ids=["malformed-base64", "non-json", "non-object-json"],
+)
+def test_inspect_malformed_payload(
+    payload: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.delenv(SECRET_ENV, raising=False)
+    monkeypatch.setenv(SECRET_ENV, SECRET)
+    _, _, signature = _issue_token().split(".")
+
+    exit_code = main(["inspect", f"hitl1.{payload}.{signature}", "--secret-env", SECRET_ENV])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert captured.err == "error: token payload is not valid base64url JSON\n"
+    assert captured.out == ""
+
+
+@pytest.mark.parametrize("secret_value", [None, ""], ids=["unset", "empty"])
+def test_inspect_missing_secret_env(
+    secret_value: str | None, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    if secret_value is None:
+        monkeypatch.delenv(SECRET_ENV, raising=False)
+    else:
+        monkeypatch.setenv(SECRET_ENV, secret_value)
     token = _issue_token()
 
     exit_code = main(["inspect", token, "--secret-env", SECRET_ENV])
 
     captured = capsys.readouterr()
     assert exit_code == 2
-    assert SECRET_ENV in captured.err
+    assert captured.err == f"error: environment variable {SECRET_ENV} is not set or empty\n"
+    assert captured.out == ""
     assert SECRET not in captured.err
 
 
@@ -178,3 +211,26 @@ def test_inspect_non_finite_or_overflow_exp_returns_exit_1(
     overflow_b64 = overflow_payload.rstrip(b"=").decode("ascii")
     assert main(["inspect", f"hitl1.{overflow_b64}.{sig}", "--secret-env", SECRET_ENV]) == 1
     assert "error:" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [(["--help"], "inspect"), (["inspect", "--help"], "--secret-env")],
+    ids=["top-level", "inspect"],
+)
+def test_cli_help(
+    argv: list[str],
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv(SECRET_ENV, raising=False)
+
+    with pytest.raises(SystemExit) as exc_info:
+        main(argv)
+
+    captured = capsys.readouterr()
+    assert exc_info.value.code == 0
+    assert "usage: mcp-hitl-guard" in captured.out
+    assert expected in captured.out
+    assert captured.err == ""
