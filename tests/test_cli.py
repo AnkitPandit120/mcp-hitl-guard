@@ -1,18 +1,41 @@
-"""Tests for the ``mcp-hitl-guard inspect`` CLI command."""
+"""Tests for the ``mcp-hitl-guard`` CLI."""
 
 from __future__ import annotations
 
 import base64
 import json
 import time
+from importlib import metadata
 
 import pytest
 
-from mcp_hitl_guard import SignedConfirmationManager
+from mcp_hitl_guard import SignedConfirmationManager, __version__
 from mcp_hitl_guard.cli import main
 
 SECRET = "cli-test-secret-at-least-16-bytes"
 SECRET_ENV = "MCP_HITL_GUARD_TEST_SECRET"
+
+
+@pytest.mark.parametrize("installed_version", ["1.2.3rc1", None])
+def test_version(
+    installed_version: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def lookup(name: str) -> str:
+        assert name == "mcp-hitl-guard"
+        if installed_version is None:
+            raise metadata.PackageNotFoundError(name)
+        return installed_version
+
+    monkeypatch.setattr(metadata, "version", lookup)
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 0
+    assert captured.out == f"mcp-hitl-guard {installed_version or __version__}\n"
+    assert captured.err == ""
 
 
 def _issue_token(*, clock_offset: float = 0.0) -> str:
