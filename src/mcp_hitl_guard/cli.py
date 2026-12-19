@@ -13,6 +13,16 @@ import sys
 import time
 from collections.abc import Sequence
 from datetime import datetime, timezone
+from importlib import metadata
+
+from mcp_hitl_guard import __version__
+
+
+def _version() -> str:
+    try:
+        return metadata.version("mcp-hitl-guard")
+    except metadata.PackageNotFoundError:
+        return __version__
 
 
 def _decode_payload(payload_b64: str) -> dict[str, object] | None:
@@ -99,6 +109,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="mcp-hitl-guard",
         description="Debug human-in-the-loop confirmation tokens.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {_version()}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     inspect_parser = subparsers.add_parser(
